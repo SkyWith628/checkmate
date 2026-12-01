@@ -1,201 +1,99 @@
-<div align="center">
+# CHECKMATE
 
-# CHECK ⬦ MATE
+[![CI](https://github.com/SkyWith628/checkmate/actions/workflows/deploy.yml/badge.svg)](https://github.com/SkyWith628/checkmate/actions/workflows/deploy.yml)
 
-**개인 큐레이션 주얼리 이커머스** — Firebase 정적 사이트를 **Next.js 16 + Supabase**로 전면 재설계한 풀스택 커머스
+주얼리 쇼핑몰을 Firebase 정적 사이트에서 Next.js + Supabase로 다시 만들면서, 가격·재고·권한 판단을 브라우저에서 데이터베이스로 옮긴 프로젝트입니다. React 웹 프론트엔드 과정 최종 프로젝트 우수상을 받았습니다.
 
-![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-Postgres·Auth·RLS-3FCF8E?logo=supabase&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind-v4-06B6D4?logo=tailwindcss&logoColor=white)
+## Overview
 
-**📅 개발 기간: 2026.03 ~ 2026.05 · 개인 프로젝트**
+처음 사이트는 Firebase에 올린 정적 페이지라서 가격, 할인, 재고 계산을 브라우저가 했습니다. 쇼핑몰에서는 이것이 그대로 구멍이 됩니다. 개발자 도구로 결제 금액을 바꿀 수 있고, 주문이 동시에 들어오면 재고가 음수가 되고, 사지 않은 상품에 "구매 인증" 리뷰를 달 수 있습니다. 그래서 돈과 권한에 관한 판단은 전부 Postgres가 하도록 다시 설계했습니다. 앱 코드에 버그가 있어도 DB가 마지막에 막습니다.
 
-</div>
+| | |
+| --- | --- |
+| 기간 | 2026.03 ~ 05 |
+| 팀 | 2인 (아래 Team 참고) |
+| 결과 | 2026 1학기 React 웹 프론트엔드 과정 최종 프로젝트 우수상, RLS 정책 53개(테이블 24개), Playwright E2E 3종 |
 
----
+## Features
 
-## 🖥️ 데모
+- **카탈로그**: 카테고리, 컬렉션, 옵션별 이미지, 상품 상세. 정적 생성(SSG/ISR)과 JSON-LD, sitemap.
+- **회원**: 이메일 또는 Google 로그인, 마이페이지(주문 내역, 쿠폰, 찜, 구매 인증 리뷰).
+- **주문**: 장바구니는 비로그인도 담을 수 있게 localStorage에 두고, 주문은 `place_order` RPC 한 곳에서만 만들어집니다.
+- **관리자**: 상품·옵션·주문·회원·쿠폰·FAQ 관리, 운송장 입력과 주문 상태 변경.
 
-<!-- TODO: 메인 화면 / 상품상세 / 장바구니→주문 / 관리자 백오피스 GIF 또는 스크린샷을 여기에 배치 -->
+실제 PG 결제는 연결하지 않았습니다. 결제 수단은 선택만 받고, 주문은 `pending`으로 생성됩니다.
 
-| 화면 | 미리보기 |
-|---|---|
-| 고객 — 홈/카탈로그 | 🚧 `<!-- TODO: screenshot -->` |
-| 고객 — 상품상세 → 장바구니 → 주문 | 🚧 `<!-- TODO: GIF -->` |
-| 관리자 — 백오피스 | 🚧 `<!-- TODO: screenshot -->` |
+## Tech Stack
 
-**🔗 배포 링크:** `<!-- TODO: Vercel 배포 URL (미배포 시 이 줄 삭제) -->`
+| 영역 | 사용 기술 |
+| --- | --- |
+| Frontend | Next.js 16 (App Router, Server Components, Server Actions), React 19, TypeScript strict |
+| Backend | Supabase (Postgres, Auth, RLS, RPC, 트리거) |
+| 검증 | Zod (Server Action에서 다시 검증) |
+| UI | Tailwind v4, shadcn/ui, TanStack Query (관리자 화면) |
+| Test / CI | Playwright, GitHub Actions (typecheck, lint) |
 
-> 로컬 실행은 [로컬 실행](#-로컬-실행) 참고.
+## Getting Started
 
----
+Supabase 프로젝트가 하나 필요합니다. 앱은 `web/` 폴더에 있습니다.
 
-## 🎯 만든 이유 (문제 정의)
+```bash
+cd web
+npm ci
+cp .env.local.example .env.local   # Supabase URL, anon key, service role key 입력
+```
 
-기존 사이트는 **Firebase 기반 정적 구조**여서, **가격·재고·쿠폰 같은 거래의 핵심 값을 클라이언트가 다뤘습니다.** 이커머스에서 이 구조는 치명적입니다 — 브라우저에서 결제 금액을 조작하거나, 동시 주문으로 재고를 음수로 만들거나, 사지 않은 상품에 "구매 인증" 리뷰를 위조할 여지가 있습니다.
+Supabase SQL Editor에서 `web/supabase/APPLY_ALL.sql`을 실행해 스키마, 정책, 함수를 만든 뒤 개발 서버를 띄웁니다.
 
-이 프로젝트의 목표는 한 문장입니다: **"돈과 권한에 관한 모든 판단을 클라이언트에서 떼어내 서버(DB)로 옮긴다."**
-그래서 가격·재고·쿠폰은 **DB에서 확정**하고, 접근 제어는 **Postgres RLS + 트리거**가 강제합니다. 애플리케이션 코드가 버그를 내도 DB 계층이 마지막 방어선이 되도록 설계했습니다.
+```bash
+npm run dev          # http://localhost:3000
+npm run typecheck && npm run lint
+```
 
----
+테스트 상품과 관리자 계정을 만드는 스크립트, E2E 실행법은 [docs/guides/dev.md](docs/guides/dev.md)에 있습니다.
 
-## 🧰 기술 스택 + 선정 이유
-
-| 분류 | 기술 | 왜 이걸 선택했나 |
-|---|---|---|
-| 프레임워크 | **Next.js 16** (App Router, RSC) | Server Component로 DB 조회를 서버에서 수행 → 민감 로직·키를 클라이언트에 노출하지 않음. SSG/ISR로 카탈로그는 정적 캐싱 |
-| 백엔드 | **Supabase** (Postgres·Auth·RLS·RPC) | 별도 백엔드 서버 없이 **RLS·트리거·RPC로 신뢰 경계를 DB에 둘 수 있음** — 이 프로젝트의 핵심 목표와 정확히 맞음 |
-| 언어 | **TypeScript (strict)** | DB 타입을 `Database` 타입으로 끌어와 쿼리~컴포넌트까지 타입 안전성 확보 |
-| 폼/검증 | **Server Actions + Zod** | 클라이언트 검증을 신뢰하지 않고 서버에서 재검증. `useActionState`/`useTransition`로 UX 처리 |
-| 스타일 | **Tailwind v4 + shadcn/ui** | 디자인 토큰 일관성. Pretendard(본문)/Cormorant Garamond(디스플레이)로 럭셔리 톤 |
-| 상태/데이터 | **TanStack Query** | 관리자 화면의 서버 상태 캐싱·갱신 |
-| 테스트/CI | **Playwright · GitHub Actions** | E2E로 핵심 플로우 회귀 방지, push마다 typecheck+lint |
-
----
-
-## 🏗️ 시스템 아키텍처
+## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Client["브라우저 (Client Component)"]
-    Cart["장바구니<br/>localStorage"]
-  end
-
-  subgraph Next["Next.js 16 (App Router)"]
-    RSC["Server Components<br/>(카탈로그 SSG/ISR)"]
-    SA["Server Actions<br/>+ Zod 재검증"]
-    MW["proxy.ts<br/>(인증·관리자 라우트 가드)"]
-  end
-
-  subgraph Supabase["Supabase (Postgres)"]
-    Auth["Auth<br/>(Email · Google OAuth)"]
-    RLS["RLS 53 정책 / 24 테이블"]
-    RPC["place_order() RPC<br/>(security definer · 단일 트랜잭션)"]
-    TRG["트리거<br/>protect_profile_fields<br/>set_review_verified<br/>handle_new_user"]
-  end
-
-  Client -->|상품 조회| RSC --> RLS
-  Client -->|주문/리뷰/찜| SA --> RPC
-  SA --> RLS
-  RPC -->|가격확정·재고차감·쿠폰검증| RLS
-  RLS --> TRG
-  MW --> Auth
-  Cart -->|체크아웃 시 items 전달| SA
+  B[브라우저<br/>장바구니 localStorage] -- 상품 조회 --> RSC[Server Components]
+  B -- 주문 · 리뷰 · 찜 --> SA[Server Actions<br/>Zod 재검증]
+  RSC --> DB
+  SA --> RPC[place_order RPC<br/>한 트랜잭션]
+  SA --> DB
+  RPC -- 가격 확정 · 재고 차감 · 쿠폰 검증 --> DB[(Postgres<br/>RLS 53개 정책)]
+  DB --> T[트리거<br/>권한 필드 보호 · 구매 인증 · 가입 시 프로필]
 ```
 
-**상품 → 장바구니 → 주문 흐름:** 카탈로그는 RSC로 정적 렌더 → 장바구니는 localStorage(비로그인도 담기 가능) → 체크아웃 시 cart items를 Server Action에 넘기면 **`place_order` RPC가 가격·재고·쿠폰을 DB에서 다시 확정**하고 주문을 생성(`pending`). 클라이언트가 보낸 금액은 신뢰하지 않습니다.
+브라우저가 보내는 것은 "어떤 상품을 몇 개"뿐입니다. 금액은 `place_order`가 DB의 가격과 쿠폰으로 다시 계산하고, 주문과 주문 상품 테이블에는 INSERT 정책이 없어서 이 함수를 거치지 않고는 주문을 만들 수 없습니다. 스키마와 정책 전체는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 
----
+## Design Decisions
 
-## ✅ 주요 기능 현황
+**1. 주문은 RPC 하나로만 만들게 했습니다.**
+가격과 쿠폰 계산을 Server Action에 두면 서버이긴 하지만, 다른 경로가 생길 때마다 같은 검사를 다시 넣어야 합니다. `place_order`를 `security definer` 함수로 만들고 주문 테이블의 직접 INSERT를 막아, 금액을 정하는 곳을 하나로 줄였습니다. 대신 주문 로직이 PL/pgSQL에 있어서 TypeScript 쪽 타입 검사와 디버깅 도구를 쓸 수 없습니다.
 
-| 영역 | 기능 | 상태 |
-|---|---|---|
-| 🛍️ 카탈로그 | 카테고리·상품상세·컬렉션, 옵션, SSG/ISR, SEO(JSON-LD·sitemap·robots) | ✅ |
-| 🔐 인증 | 이메일+비밀번호 / Google OAuth, 라우트 가드(`proxy.ts`) | ✅ |
-| 🛒 주문 | 장바구니(localStorage) → 주문서 → **원자적 `place_order` RPC** | ✅ |
-| 👤 마이페이지 | 대시보드·주문내역·**구매인증 리뷰**·쿠폰·찜 | ✅ |
-| 🧑‍💼 관리자 | 상품·옵션·주문·회원·쿠폰·FAQ 관리, 역할 기반 접근 제어 | ✅ |
-| 🚚 배송 | 주문 상태(pending→paid→…→delivered), 운송장 입력 | ✅ |
-| 🎨 디자인 | 스크롤 reveal·진행률 바·포인터 틸트·glass/gold (CSS + IntersectionObserver) | ✅ |
-| 💳 결제(PG) | **실 PG 미연동** — 결제수단(무통장/카드)은 폼 선택값만, 주문은 `pending` 상태로 생성 | 📋 계획 |
-| 🖼️ 이미지 업로드 | 상품 이미지는 URL 배열로 저장(시드). Supabase Storage 공개 버킷 서빙은 `next.config`에 설정 | 📋 업로드 UI 미구현 |
+**2. 재고는 행 잠금과 한 트랜잭션으로 차감합니다.**
+재고를 확인하고 빼는 사이에 다른 주문이 끼면 재고가 음수가 됩니다. RPC 안에서 상품 행을 `SELECT ... FOR UPDATE`로 잠그고, 재고가 모자라거나 쿠폰이 맞지 않으면 예외를 던져 주문 전체를 되돌립니다. 같은 상품 주문은 잠금 때문에 줄을 서므로, 인기 상품에 주문이 몰리면 그만큼 기다립니다.
 
----
+**3. 권한은 앱 코드가 아니라 RLS와 트리거로 막았습니다.**
+권한 검사를 코드에만 두면 한 경로만 빠뜨려도 뚫립니다. 일반 회원이 자기 등급이나 역할을 바꾸지 못하게 하는 트리거(`protect_profile_fields`), 주문 이력이 있을 때만 리뷰에 구매 인증을 붙이는 트리거(`set_review_verified`)를 두고, Server Action에서도 관리자 여부를 다시 확인합니다. 정책이 53개로 늘어서, 새 테이블을 만들 때마다 정책을 같이 써야 하는 부담이 생겼습니다.
 
-## 🔧 트러블슈팅 / 핵심 의사결정
+## Testing
 
-**1) 주문 금액 위변조 — 신뢰 경계를 어디에 둘 것인가**
-- **문제:** 기존 구조는 가격·할인 계산을 클라이언트가 수행 → 결제 금액 조작 가능.
-- **원인:** 거래의 "정답"이 신뢰할 수 없는 클라이언트에 있었음.
-- **해결:** 주문 생성을 **`place_order` RPC(security definer) 한 곳**으로 모아 가격·쿠폰을 DB에서 재계산. 클라 값은 무시.
-- **결과:** 클라이언트가 어떤 금액을 보내도 최종 결제액은 DB가 확정. 애플리케이션 버그가 금액 조작으로 이어지지 않음.
+- Playwright E2E 3종: 로그인, 카탈로그, 관리자 화면 (`web/e2e/`). 실행하려면 Supabase 연결이 필요합니다.
+- GitHub Actions가 push와 PR마다 `typecheck`, `lint`를 돌립니다.
 
-**2) 동시 주문 시 재고 음수 / 쿠폰 중복 사용**
-- **문제:** 주문이 몰리면 race condition으로 재고가 음수가 되거나 쿠폰이 중복 사용됨.
-- **원인:** 재고 확인과 차감 사이의 시간 틈(check-then-act).
-- **해결:** RPC 내부에서 `SELECT ... FOR UPDATE` **행잠금 + 단일 트랜잭션**으로 재고 차감·쿠폰 사용 처리, 부족 시 `raise exception`으로 **전체 롤백**.
-- **결과:** 동시 요청에서도 재고/쿠폰 정합성 보장 (부분 커밋 불가능).
+## Team
 
-<details>
-<summary>3) 권한·리뷰 위조 — 코드가 아닌 DB가 강제하게 (펼치기)</summary>
+| 역할 | 담당 |
+| --- | --- |
+| 본인 | Next.js + Supabase 재설계 전체: DB 스키마, RLS, 주문 RPC, 관리자 화면, CI, E2E |
+| 팀원 (학과 후배) | 기존 Firebase 정적 사이트: 상품·컬렉션 페이지, 옵션별 이미지, SEO 정리 |
 
-- **문제:** 일반 유저가 자기 `role`/등급/포인트를 바꾸거나, 구매하지 않은 상품에 "구매 인증" 리뷰를 다는 위조.
-- **원인:** 권한 검증을 애플리케이션 코드에만 의존하면, 코드 경로 하나만 빠뜨려도 뚫림.
-- **해결:** **RLS 53개 정책(24개 테이블)** + 트리거 — `protect_profile_fields`(권한 필드 변경 차단), `set_review_verified`(주문 이력 기반으로 `verified` 강제 설정), `handle_new_user`(가입 시 프로필 자동 생성). Server Action도 `getAdmin()`으로 재검증.
-- **결과:** 클라이언트·Server Action·DB 3중 방어. 일반 유저는 SQL을 직접 던져도 권한 필드를 못 바꿈.
-</details>
+## Documentation
 
----
+- [아키텍처](docs/ARCHITECTURE.md) · [개발 가이드](docs/guides/dev.md)
 
-## 🚀 로컬 실행
+## License
 
-> 모든 개발은 `web/` 디렉토리에서 진행합니다.
-
-```bash
-git clone https://github.com/SkyWith628/checkmate.git
-cd checkmate/web
-npm install
-
-# 1) 환경변수
-cp .env.local.example .env.local
-# .env.local 을 아래 값으로 채웁니다 (Supabase 대시보드 → Settings → API):
-#   NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-#   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
-#   SUPABASE_SERVICE_ROLE_KEY=<service role key>   # 서버 전용, 절대 클라 노출 금지
-#   NEXT_PUBLIC_SITE_URL=http://localhost:3000
-
-# 2) DB 스키마 적용
-#   web/supabase/migrations/*.sql 을 순서대로
-#   Supabase 대시보드 SQL Editor에 붙여 실행 (또는 supabase/APPLY_ALL.sql 한 번에)
-
-# 3) 테스트 상품 시드 (선택)
-node --env-file=.env.local scripts/seed-products.mjs
-
-# 4) 관리자 계정 생성 (선택)
-node --env-file=.env.local scripts/create-admin.mjs <email> <password> [name]
-
-# 5) 개발 서버
-npm run dev          # http://localhost:3000
-```
-
-| 명령 | 설명 |
-|---|---|
-| `npm run dev` | 개발 서버 |
-| `npm run build` | 프로덕션 빌드 |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | eslint |
-| `npm run test:e2e` | Playwright E2E (dev 서버 자동 기동) |
-
-승격된 관리자 계정으로 로그인하면 우상단 사용자 메뉴에 **관리자 페이지(`/admin`)** 가 나타납니다.
-
----
-
-## 📁 구조 (요약)
-
-```
-checkmate/
-├─ web/                       # 앱 (Next.js 16 + Supabase)
-│  ├─ src/app/                # App Router — (shop) / (auth) / admin
-│  ├─ src/components/         # shop · admin · auth · ui
-│  ├─ src/lib/                # actions · queries · supabase 클라 4종 · types · validations
-│  ├─ src/proxy.ts            # Next 16 미들웨어(인증·관리자 라우트 가드)
-│  ├─ supabase/migrations/    # 스키마 · RLS · RPC · 트리거 SQL
-│  ├─ scripts/                # seed-products.mjs · create-admin.mjs
-│  └─ e2e/                    # Playwright (auth · catalog · admin)
-└─ docs/ARCHITECTURE.md       # 설계 단일 소스(스키마·RLS·RPC·로드맵)
-```
-
----
-
-## 💭 회고
-
-가장 크게 배운 것은 **"신뢰 경계(trust boundary)를 코드가 아니라 데이터 계층에 두는 것"** 의 가치입니다. 처음에는 Server Action에서 권한·금액을 검증하면 충분하다고 생각했지만, RLS와 트리거로 DB 자체가 규칙을 강제하게 만들자 "어느 코드 경로로 들어와도 안전하다"는 확신이 생겼습니다. 다음 단계는 실 PG(결제 게이트웨이) 연동과 이미지 업로드 UI입니다.
-
----
-
-<div align="center">
-<sub>개인 학습/포트폴리오 프로젝트 · Next.js 16 + Supabase 풀스택</sub>
-</div>
+[MIT](LICENSE)
